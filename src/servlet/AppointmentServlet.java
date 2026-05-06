@@ -1,0 +1,85 @@
+package servlet;
+
+import dao.AppointmentDAO;
+import dao.DoctorDAO;
+import model.Appointment;
+import model.Doctor;
+import model.Patient;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import java.io.IOException;
+import java.sql.Date;
+import java.util.List;
+
+@WebServlet("/appointment")
+public class AppointmentServlet extends HttpServlet {
+    private AppointmentDAO appointmentDAO;
+    private DoctorDAO doctorDAO;
+
+    @Override
+    public void init() {
+        appointmentDAO = new AppointmentDAO();
+        doctorDAO = new DoctorDAO();
+    }
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        String action = request.getParameter("action");
+        HttpSession session = request.getSession(false);
+        
+        if (session == null || session.getAttribute("patient") == null) {
+            response.sendRedirect("login.jsp?error=Please+login+first.");
+            return;
+        }
+        
+        Patient patient = (Patient) session.getAttribute("patient");
+
+        if ("view".equals(action)) {
+            List<Appointment> appointments = appointmentDAO.getAppointmentsByPatient(patient.getId());
+            request.setAttribute("appointmentList", appointments);
+            request.getRequestDispatcher("appointments.jsp").forward(request, response);
+        } else if ("bookForm".equals(action)) {
+            List<Doctor> doctors = doctorDAO.getAllDoctors();
+            request.setAttribute("doctorList", doctors);
+            request.getRequestDispatcher("bookAppointment.jsp").forward(request, response);
+        } else if ("cancel".equals(action)) {
+            int apptId = Integer.parseInt(request.getParameter("id"));
+            boolean success = appointmentDAO.cancelAppointment(apptId, patient.getId());
+            if (success) {
+                response.sendRedirect("appointment?action=view&msg=Appointment+Cancelled.");
+            } else {
+                response.sendRedirect("appointment?action=view&error=Failed+to+cancel+appointment.");
+            }
+        } else {
+            response.sendRedirect("dashboard.jsp");
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+        HttpSession session = request.getSession(false);
+        if (session == null || session.getAttribute("patient") == null) {
+            response.sendRedirect("login.jsp?error=Please+login+first.");
+            return;
+        }
+
+        Patient patient = (Patient) session.getAttribute("patient");
+        int doctorId = Integer.parseInt(request.getParameter("doctorId"));
+        Date date = Date.valueOf(request.getParameter("date"));
+        String time = request.getParameter("time");
+
+        Appointment appointment = new Appointment(0, patient.getId(), doctorId, date, time, "Booked");
+
+        boolean success = appointmentDAO.bookAppointment(appointment);
+        if (success) {
+            response.sendRedirect("appointment?action=view&msg=Appointment+Booked+Successfully.");
+        } else {
+            response.sendRedirect("appointment?action=bookForm&error=Slot+already+booked+or+invalid+details.+Try+again.");
+        }
+    }
+}
