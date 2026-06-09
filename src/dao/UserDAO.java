@@ -19,7 +19,10 @@ public class UserDAO {
             stmt.setInt(2, patient.getAge());
             stmt.setString(3, patient.getGender());
             stmt.setString(4, patient.getEmail());
-            stmt.setString(5, patient.getPassword()); // In production, hash this password
+            
+            // Hash password
+            String hashedPassword = org.mindrot.jbcrypt.BCrypt.hashpw(patient.getPassword(), org.mindrot.jbcrypt.BCrypt.gensalt());
+            stmt.setString(5, hashedPassword);
             
             int rowsAffected = stmt.executeUpdate();
             return rowsAffected > 0;
@@ -31,22 +34,33 @@ public class UserDAO {
     }
 
     public Patient authenticatePatient(String email, String password) {
-        String sql = "SELECT * FROM patients WHERE email = ? AND password = ?";
+        String sql = "SELECT * FROM patients WHERE email = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             
             stmt.setString(1, email);
-            stmt.setString(2, password);
             
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    Patient patient = new Patient();
-                    patient.setId(rs.getInt("id"));
-                    patient.setName(rs.getString("name"));
-                    patient.setAge(rs.getInt("age"));
-                    patient.setGender(rs.getString("gender"));
-                    patient.setEmail(rs.getString("email"));
-                    return patient;
+                    String storedHash = rs.getString("password");
+                    boolean passwordMatches = false;
+                    
+                    // Support legacy plain text passwords from seed data
+                    if (storedHash.startsWith("$2a$")) {
+                        passwordMatches = org.mindrot.jbcrypt.BCrypt.checkpw(password, storedHash);
+                    } else {
+                        passwordMatches = storedHash.equals(password);
+                    }
+                    
+                    if (passwordMatches) {
+                        Patient patient = new Patient();
+                        patient.setId(rs.getInt("id"));
+                        patient.setName(rs.getString("name"));
+                        patient.setAge(rs.getInt("age"));
+                        patient.setGender(rs.getString("gender"));
+                        patient.setEmail(rs.getString("email"));
+                        return patient;
+                    }
                 }
             }
         } catch (SQLException e) {

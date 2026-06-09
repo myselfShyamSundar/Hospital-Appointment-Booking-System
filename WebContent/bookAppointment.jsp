@@ -38,12 +38,21 @@
                         if(doctors != null) {
                             for(Doctor doc : doctors) {
                     %>
-                    <option value="<%= doc.getId() %>">
-                        <%= doc.getName() %> (<%= doc.getSpecialization() %>) - <%= doc.getAvailableSlots() %>
+                    <option value="<%= doc.getId() %>" data-slots="<%= doc.getAvailableSlots() != null ? doc.getAvailableSlots() : "" %>">
+                        <%= doc.getName() %> (<%= doc.getSpecialization() %>)
                     </option>
                     <%      }
                         }
                     %>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="priority">Appointment Priority</label>
+                <select id="priority" name="priority" required>
+                    <option value="Low">Low - Routine Checkup / General Consultation</option>
+                    <option value="Medium" selected>Medium - Standard Consultation / Follow-up</option>
+                    <option value="High">High - Urgent / Severe Symptoms / Emergency</option>
                 </select>
             </div>
             
@@ -55,13 +64,7 @@
             <div class="form-group">
                 <label for="time">Time Slot</label>
                 <select id="time" name="time" required>
-                    <option value="">-- Select Time Slot --</option>
-                    <option value="10:00 AM">10:00 AM</option>
-                    <option value="11:00 AM">11:00 AM</option>
-                    <option value="12:00 PM">12:00 PM</option>
-                    <option value="02:00 PM">02:00 PM</option>
-                    <option value="03:00 PM">03:00 PM</option>
-                    <option value="04:00 PM">04:00 PM</option>
+                    <option value="">-- Choose Doctor First --</option>
                 </select>
             </div>
             
@@ -69,6 +72,28 @@
         </form>
     </div>
 
+    <script>
+        document.getElementById('doctorId').addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const slotsStr = selectedOption.getAttribute('data-slots');
+            const timeSelect = document.getElementById('time');
+            
+            // Clear old options except the first one
+            timeSelect.innerHTML = '<option value="">-- Select Time Slot --</option>';
+            
+            if (slotsStr && slotsStr.trim().length > 0) {
+                const slots = slotsStr.split(',').map(s => s.trim()).filter(s => s.length > 0);
+                slots.forEach(slot => {
+                    const opt = document.createElement('option');
+                    opt.value = slot;
+                    opt.textContent = slot;
+                    timeSelect.appendChild(opt);
+                });
+            } else {
+                timeSelect.innerHTML = '<option value="">-- No Slots Available --</option>';
+            }
+        });
+    </script>
     <script src="js/script.js"></script>
 </body>
 </html>

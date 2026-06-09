@@ -57,4 +57,20 @@ public class DoctorDAO {
         }
         return null;
     }
+
+    public boolean updateAvailableSlots(int doctorId, String slots) {
+        String sql = "UPDATE doctors SET available_slots = ? WHERE id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            
+            stmt.setString(1, slots);
+            stmt.setInt(2, doctorId);
+            
+            return stmt.executeUpdate() > 0;
+            
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
 }

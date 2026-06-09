@@ -10,7 +10,7 @@
 </head>
 <body>
     <div class="navbar">
-        <div class="logo">HealthCare Plus</div>
+        <div class="logo">CareConnect</div>
         <div class="nav-links">
             <a href="index.html">Home</a>
             <a href="login.jsp">Login</a>

@@ -72,8 +72,13 @@ public class AppointmentServlet extends HttpServlet {
         int doctorId = Integer.parseInt(request.getParameter("doctorId"));
         Date date = Date.valueOf(request.getParameter("date"));
         String time = request.getParameter("time");
+        String priority = request.getParameter("priority");
+        if (priority == null || priority.trim().isEmpty()) {
+            priority = "Medium";
+        }
 
         Appointment appointment = new Appointment(0, patient.getId(), doctorId, date, time, "Booked");
+        appointment.setPriority(priority);
 
         boolean success = appointmentDAO.bookAppointment(appointment);
         if (success) {
