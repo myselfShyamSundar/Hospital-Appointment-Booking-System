@@ -47,6 +47,18 @@ public class DownloadPrescriptionServlet extends HttpServlet {
                 return;
             }
 
+            // IDOR Protection: Verify ownership
+            model.Patient patient = (model.Patient) session.getAttribute("patient");
+            Integer doctorId = (Integer) session.getAttribute("doctorId");
+
+            boolean isPatientOwner = (patient != null && patient.getId() == appt.getPatientId());
+            boolean isDoctorOwner = (doctorId != null && doctorId == appt.getDoctorId());
+
+            if (!isPatientOwner && !isDoctorOwner) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access Denied: You are not authorized to view this medical prescription.");
+                return;
+            }
+
             if (!"Completed".equals(appt.getStatus())) {
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Prescription is only available for Completed appointments.");
                 return;

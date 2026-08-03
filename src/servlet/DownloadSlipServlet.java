@@ -47,6 +47,18 @@ public class DownloadSlipServlet extends HttpServlet {
                 return;
             }
 
+            // IDOR Protection: Verify ownership
+            model.Patient patient = (model.Patient) session.getAttribute("patient");
+            Integer doctorId = (Integer) session.getAttribute("doctorId");
+
+            boolean isPatientOwner = (patient != null && patient.getId() == appt.getPatientId());
+            boolean isDoctorOwner = (doctorId != null && doctorId == appt.getDoctorId());
+
+            if (!isPatientOwner && !isDoctorOwner) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access Denied: You are not authorized to view this appointment slip.");
+                return;
+            }
+
             response.setContentType("application/pdf");
             response.setHeader("Content-disposition", "attachment; filename=AppointmentSlip_" + appt.getId() + ".pdf");
 

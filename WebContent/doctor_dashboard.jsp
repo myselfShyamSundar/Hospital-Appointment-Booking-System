@@ -215,7 +215,7 @@
                     <%      }
                         } else { %>
                     <tr>
-                        <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 3rem 0;">You have no scheduled consultations at the moment.</td>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 3rem 0;">You have no scheduled consultations at the moment.</td>
                     </tr>
                     <% } %>
                 </tbody>

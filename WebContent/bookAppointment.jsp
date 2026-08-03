@@ -73,6 +73,9 @@
     </div>
 
     <script>
+        // Set minimum date to today
+        document.getElementById('date').min = new Date().toISOString().split('T')[0];
+
         document.getElementById('doctorId').addEventListener('change', function() {
             const selectedOption = this.options[this.selectedIndex];
             const slotsStr = selectedOption.getAttribute('data-slots');

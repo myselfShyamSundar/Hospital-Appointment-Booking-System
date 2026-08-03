@@ -71,6 +71,15 @@ public class AppointmentServlet extends HttpServlet {
         Patient patient = (Patient) session.getAttribute("patient");
         int doctorId = Integer.parseInt(request.getParameter("doctorId"));
         Date date = Date.valueOf(request.getParameter("date"));
+        
+        // Prevent booking past dates
+        java.time.LocalDate localBookingDate = date.toLocalDate();
+        java.time.LocalDate localToday = java.time.LocalDate.now();
+        if (localBookingDate.isBefore(localToday)) {
+            response.sendRedirect("appointment?action=bookForm&error=Cannot+book+an+appointment+for+a+past+date.");
+            return;
+        }
+
         String time = request.getParameter("time");
         String priority = request.getParameter("priority");
         if (priority == null || priority.trim().isEmpty()) {

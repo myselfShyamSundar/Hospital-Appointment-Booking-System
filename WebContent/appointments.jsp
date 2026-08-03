@@ -152,7 +152,7 @@
                     <%      }
                         } else { %>
                     <tr>
-                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 3rem 0;">You have no appointments booked yet.</td>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 3rem 0;">You have no appointments booked yet.</td>
                     </tr>
                     <% } %>
                 </tbody>
