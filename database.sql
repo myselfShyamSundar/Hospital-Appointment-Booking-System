@@ -29,13 +29,16 @@ CREATE TABLE IF NOT EXISTS doctors (
 
 CREATE TABLE IF NOT EXISTS appointments (
     id INT PRIMARY KEY AUTO_INCREMENT,
-    patient_id INT,
-    doctor_id INT,
-    date DATE,
-    time VARCHAR(20),
-    status VARCHAR(20),
+    patient_id INT NOT NULL,
+    doctor_id INT NOT NULL,
+    date DATE NOT NULL,
+    time VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL,
     priority VARCHAR(20) DEFAULT 'Medium',
     prescription VARCHAR(500) DEFAULT NULL,
+    active_slot TINYINT GENERATED ALWAYS AS
+        (CASE WHEN status = 'Cancelled' THEN NULL ELSE 1 END) STORED,
+    UNIQUE KEY uq_active_slot (doctor_id, date, time, active_slot),
     FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
     FOREIGN KEY (doctor_id) REFERENCES doctors(id) ON DELETE CASCADE
 );

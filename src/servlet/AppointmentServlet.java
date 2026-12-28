@@ -69,8 +69,16 @@ public class AppointmentServlet extends HttpServlet {
         }
 
         Patient patient = (Patient) session.getAttribute("patient");
-        int doctorId = Integer.parseInt(request.getParameter("doctorId"));
-        Date date = Date.valueOf(request.getParameter("date"));
+        int doctorId;
+        Date date;
+        try {
+            doctorId = Integer.parseInt(request.getParameter("doctorId"));
+            date = Date.valueOf(request.getParameter("date"));
+            if (doctorId <= 0) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException | NullPointerException e) {
+            response.sendRedirect("appointment?action=bookForm&error=Invalid+booking+details.");
+            return;
+        }
         
         // Prevent booking past dates
         java.time.LocalDate localBookingDate = date.toLocalDate();
@@ -84,6 +92,14 @@ public class AppointmentServlet extends HttpServlet {
         String priority = request.getParameter("priority");
         if (priority == null || priority.trim().isEmpty()) {
             priority = "Medium";
+        }
+
+        Doctor doctor = doctorDAO.getDoctorById(doctorId);
+        if (!BookingRules.validPriority(priority) || doctor == null
+                || !BookingRules.availableSlot(doctor.getAvailableSlots(), time,
+                    localBookingDate, java.time.LocalDateTime.now())) {
+            response.sendRedirect("appointment?action=bookForm&error=Invalid+priority+or+time+slot.");
+            return;
         }
 
         Appointment appointment = new Appointment(0, patient.getId(), doctorId, date, time, "Booked");
