@@ -81,6 +81,9 @@ public class DoctorDashboardServlet extends HttpServlet {
             } else if ("incomplete".equals(action)) {
                 status = "Incomplete";
                 prescription = "Incomplete treatment / Not attended.";
+            } else {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid appointment action");
+                return;
             }
 
             boolean success = appointmentDAO.updateAppointmentStatusAndPrescription(appointmentId, doctorId, status, prescription);

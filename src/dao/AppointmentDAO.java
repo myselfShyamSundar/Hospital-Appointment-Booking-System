@@ -32,10 +32,7 @@ public class AppointmentDAO {
     }
 
     public boolean bookAppointment(Appointment appointment) {
-        if (isSlotBooked(appointment.getDoctorId(), appointment.getDate(), appointment.getTime())) {
-            return false;
-        }
-
+        // The database unique constraint arbitrates concurrent bookings.
         String sql = "INSERT INTO appointments (patient_id, doctor_id, date, time, status, priority) VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -126,7 +123,7 @@ public class AppointmentDAO {
     }
 
     public boolean updateAppointmentStatusAndPrescription(int appointmentId, int doctorId, String status, String prescription) {
-        String sql = "UPDATE appointments SET status = ?, prescription = ? WHERE id = ? AND doctor_id = ?";
+        String sql = "UPDATE appointments SET status = ?, prescription = ? WHERE id = ? AND doctor_id = ? AND status IN ('Booked', 'Approved')";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             
@@ -182,7 +179,7 @@ public class AppointmentDAO {
     }
 
     public boolean cancelAppointment(int appointmentId, int patientId) {
-        String sql = "UPDATE appointments SET status = 'Cancelled' WHERE id = ? AND patient_id = ?";
+        String sql = "UPDATE appointments SET status = 'Cancelled' WHERE id = ? AND patient_id = ? AND status IN ('Booked', 'Approved')";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             
