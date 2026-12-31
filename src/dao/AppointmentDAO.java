@@ -13,42 +13,77 @@ import java.util.List;
 
 public class AppointmentDAO {
 
-    public boolean isSlotBooked(int doctorId, Date date, String time) {
-        String sql = "SELECT * FROM appointments WHERE doctor_id = ? AND date = ? AND time = ? AND status != 'Cancelled'";
+    public enum BookingResult { BOOKED, SLOT_TAKEN, INVALID_SLOT, DATABASE_ERROR }
+
+    public List<String> getBookedTimes(int doctorId, Date date) throws SQLException {
+        List<String> times = new ArrayList<>();
+        String sql = "SELECT time FROM appointments WHERE doctor_id = ? AND date = ? AND status <> 'Cancelled'";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
             stmt.setInt(1, doctorId);
             stmt.setDate(2, date);
-            stmt.setString(3, time);
-            
             try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next(); // True if already booked
+                while (rs.next()) times.add(rs.getString("time"));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return true; // Return true to prevent booking on error
         }
+        return times;
     }
 
-    public boolean bookAppointment(Appointment appointment) {
-        // The database unique constraint arbitrates concurrent bookings.
-        String sql = "INSERT INTO appointments (patient_id, doctor_id, date, time, status, priority) VALUES (?, ?, ?, ?, ?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setInt(1, appointment.getPatientId());
-            stmt.setInt(2, appointment.getDoctorId());
-            stmt.setDate(3, appointment.getDate());
-            stmt.setString(4, appointment.getTime());
-            stmt.setString(5, "Booked");
-            stmt.setString(6, appointment.getPriority());
-            
-            return stmt.executeUpdate() > 0;
-            
-        } catch (SQLException e) {
+    public BookingResult createBooking(Appointment appointment) {
+        // Serialize bookings for the same doctor while checking and inserting.
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String slots;
+                try (PreparedStatement stmt = conn.prepareStatement("SELECT available_slots FROM doctors WHERE id = ? FOR UPDATE")) {
+                    stmt.setInt(1, appointment.getDoctorId());
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return BookingResult.INVALID_SLOT;
+                        }
+                        slots = rs.getString("available_slots");
+                    }
+                }
+                boolean validSlot = false;
+                if (slots != null) {
+                    for (String slot : slots.split(",")) {
+                        if (slot.trim().equals(appointment.getTime())) validSlot = true;
+                    }
+                }
+                if (!validSlot) {
+                    conn.rollback();
+                    return BookingResult.INVALID_SLOT;
+                }
+                try (PreparedStatement stmt = conn.prepareStatement("SELECT id FROM appointments WHERE doctor_id = ? AND date = ? AND time = ? AND status <> 'Cancelled' FOR UPDATE")) {
+                    stmt.setInt(1, appointment.getDoctorId());
+                    stmt.setDate(2, appointment.getDate());
+                    stmt.setString(3, appointment.getTime());
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (rs.next()) {
+                            conn.rollback();
+                            return BookingResult.SLOT_TAKEN;
+                        }
+                    }
+                }
+                try (PreparedStatement stmt = conn.prepareStatement("INSERT INTO appointments (patient_id, doctor_id, date, time, status, priority) VALUES (?, ?, ?, ?, ?, ?)")) {
+                    stmt.setInt(1, appointment.getPatientId());
+                    stmt.setInt(2, appointment.getDoctorId());
+                    stmt.setDate(3, appointment.getDate());
+                    stmt.setString(4, appointment.getTime());
+                    stmt.setString(5, "Booked");
+                    stmt.setString(6, appointment.getPriority());
+                    stmt.executeUpdate();
+                }
+                conn.commit();
+                return BookingResult.BOOKED;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException | RuntimeException e) {
             e.printStackTrace();
-            return false;
+            return BookingResult.DATABASE_ERROR;
         }
     }
 

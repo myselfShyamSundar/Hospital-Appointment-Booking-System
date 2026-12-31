@@ -24,8 +24,8 @@
     <div class="container">
         <h2>Book Appointment</h2>
         
-        <% if(request.getParameter("error") != null) { %>
-            <div class="alert error"><%= request.getParameter("error") %></div>
+        <% if(request.getAttribute("bookingError") != null) { %>
+            <div class="alert error"><%= request.getAttribute("bookingError") %></div>
         <% } %>
 
         <form action="appointment" method="post">
@@ -38,7 +38,7 @@
                         if(doctors != null) {
                             for(Doctor doc : doctors) {
                     %>
-                    <option value="<%= doc.getId() %>" data-slots="<%= doc.getAvailableSlots() != null ? doc.getAvailableSlots() : "" %>">
+                    <option value="<%= doc.getId() %>" <%= String.valueOf(doc.getId()).equals(request.getParameter("doctorId")) ? "selected" : "" %> data-slots="<%= doc.getAvailableSlots() != null ? doc.getAvailableSlots() : "" %>">
                         <%= doc.getName() %> (<%= doc.getSpecialization() %>)
                     </option>
                     <%      }
@@ -50,15 +50,16 @@
             <div class="form-group">
                 <label for="priority">Appointment Priority</label>
                 <select id="priority" name="priority" required>
-                    <option value="Low">Low - Routine Checkup / General Consultation</option>
-                    <option value="Medium" selected>Medium - Standard Consultation / Follow-up</option>
-                    <option value="High">High - Urgent / Severe Symptoms / Emergency</option>
+                    <option value="Low" <%= "Low".equals(request.getParameter("priority")) ? "selected" : "" %>>Low - Routine Checkup / General Consultation</option>
+                    <option value="Medium" <%= !"Low".equals(request.getParameter("priority")) && !"High".equals(request.getParameter("priority")) ? "selected" : "" %>>Medium - Standard Consultation / Follow-up</option>
+                    <option value="High" <%= "High".equals(request.getParameter("priority")) ? "selected" : "" %>>High - Urgent / Severe Symptoms / Emergency</option>
                 </select>
             </div>
             
             <div class="form-group">
                 <label for="date">Date</label>
-                <input type="date" id="date" name="date" required>
+                <% String selectedDate = request.getParameter("date"); %>
+                <input type="date" id="date" name="date" value="<%= selectedDate != null && selectedDate.matches("\\d{4}-\\d{2}-\\d{2}") ? selectedDate : "" %>" required>
             </div>
             
             <div class="form-group">
@@ -68,34 +69,44 @@
                 </select>
             </div>
             
-            <button type="submit" class="btn primary-btn" style="width: 100%;">Confirm Booking</button>
+            <button id="confirmBooking" type="submit" class="btn primary-btn" style="width: 100%;" disabled>Confirm Booking</button>
         </form>
     </div>
 
     <script>
-        // Set minimum date to today
-        document.getElementById('date').min = new Date().toISOString().split('T')[0];
-
-        document.getElementById('doctorId').addEventListener('change', function() {
-            const selectedOption = this.options[this.selectedIndex];
-            const slotsStr = selectedOption.getAttribute('data-slots');
-            const timeSelect = document.getElementById('time');
-            
-            // Clear old options except the first one
-            timeSelect.innerHTML = '<option value="">-- Select Time Slot --</option>';
-            
-            if (slotsStr && slotsStr.trim().length > 0) {
-                const slots = slotsStr.split(',').map(s => s.trim()).filter(s => s.length > 0);
-                slots.forEach(slot => {
-                    const opt = document.createElement('option');
-                    opt.value = slot;
-                    opt.textContent = slot;
-                    timeSelect.appendChild(opt);
-                });
-            } else {
-                timeSelect.innerHTML = '<option value="">-- No Slots Available --</option>';
+        const doctorSelect = document.getElementById('doctorId');
+        const dateInput = document.getElementById('date');
+        const timeSelect = document.getElementById('time');
+        const confirmBooking = document.getElementById('confirmBooking');
+        const today = new Date();
+        dateInput.min = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'),
+            String(today.getDate()).padStart(2, '0')].join('-');
+        let slotRequest = 0;
+        async function refreshSlots() {
+            const requestNumber = ++slotRequest;
+            confirmBooking.disabled = true;
+            timeSelect.replaceChildren(new Option('-- Choose doctor and date first --', ''));
+            if (!doctorSelect.value || !dateInput.value || !dateInput.checkValidity()) return;
+            const slots = (doctorSelect.selectedOptions[0].dataset.slots || '').split(',')
+                .map(slot => slot.trim()).filter(Boolean);
+            timeSelect.replaceChildren(new Option('Loading slots...', ''));
+            try {
+                const params = new URLSearchParams({action: 'slots', doctorId: doctorSelect.value, date: dateInput.value});
+                const response = await fetch('appointment?' + params.toString());
+                if (!response.ok || response.redirected) throw new Error('Unable to load slots');
+                const booked = new Set((await response.text()).split('\n').map(slot => slot.trim()));
+                if (requestNumber !== slotRequest) return;
+                const available = slots.filter(slot => !booked.has(slot));
+                timeSelect.replaceChildren(new Option(available.length ? '-- Select Time Slot --' : '-- No slots available --', ''));
+                available.forEach(slot => timeSelect.add(new Option(slot, slot)));
+            } catch (error) {
+                if (requestNumber === slotRequest) timeSelect.replaceChildren(new Option('Could not load slots. Change date to retry.', ''));
             }
-        });
+        }
+        doctorSelect.addEventListener('change', refreshSlots);
+        dateInput.addEventListener('change', refreshSlots);
+        timeSelect.addEventListener('change', () => { confirmBooking.disabled = !timeSelect.value; });
+        refreshSlots();
     </script>
     <script src="js/script.js"></script>
 </body>
